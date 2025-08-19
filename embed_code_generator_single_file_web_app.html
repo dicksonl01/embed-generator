@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Embed Code Generator</title>
+  <style>
+    :root { --bg:#0b0f15; --card:#111927; --text:#e6edf3; --muted:#9fb1c7; --accent:#4aa8ff; }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#0b0f15, #0f1522);color:var(--text);font:16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial}
+    .wrap{max-width:980px;margin:32px auto;padding:0 16px}
+    .title{font-size:clamp(24px,4vw,34px);font-weight:800;margin:0 0 6px}
+    .subtitle{color:var(--muted);margin:0 0 20px}
+    .card{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .grid{display:grid;gap:14px;grid-template-columns:1fr}
+    @media(min-width:880px){.grid{grid-template-columns:1fr 1fr}}
+    label{display:block;font-weight:600;margin:6px 0 6px}
+    input,select,textarea{width:100%;background:#0a111c;border:1px solid rgba(255,255,255,.08);color:var(--text);border-radius:12px;padding:12px;outline:none}
+    textarea{min-height:180px;resize:vertical}
+    .row{display:flex;gap:10px}
+    .row>*{flex:1}
+    .btn{appearance:none;border:0;background:var(--accent);color:#001428;font-weight:800;padding:12px 16px;border-radius:12px;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,.14)}
+    .preview{background:#000;border-radius:14px;min-height:320px;display:grid;place-items:center;border:1px dashed rgba(255,255,255,.12)}
+    .hint{color:var(--muted);font-size:14px}
+    .centered{display:flex;justify-content:center}
+    .ratio{position:relative;width:100%}
+    .ratio:before{content:"";display:block;padding-top:56.25%}
+    .ratio>iframe,.ratio>.fill{position:absolute;inset:0;width:100%;height:100%}
+    .pill{display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);font-size:12px}
+    .footer{color:#90a4b7;font-size:13px;margin-top:14px}
+    code.inline{background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 class="title">Embed Code Generator</h1>
+    <p class="subtitle">Paste a video link and get clean, <span class="pill">center‑aligned</span> embed code for your blog. Supports <strong>YouTube</strong>, <strong>TikTok</strong> (international), and a <strong>generic iframe</strong>. Douyin often blocks third‑party embeds; this tool will still center a fallback link.</p>
+
+    <div class="grid">
+      <div class="card">
+        <label for="platform">Platform</label>
+        <select id="platform">
+          <option value="youtube">YouTube</option>
+          <option value="tiktok">TikTok (tiktok.com)</option>
+          <option value="generic">Generic iframe / other</option>
+        </select>
+
+        <label for="url">Video URL</label>
+        <input id="url" placeholder="https://..." />
+
+        <div class="row">
+          <div>
+            <label for="width">Max Width (px)</label>
+            <input id="width" type="number" value="720" />
+          </div>
+          <div>
+            <label for="ratio">Aspect Ratio</label>
+            <select id="ratio">
+              <option value="56.25">16:9</option>
+              <option value="75">4:3</option>
+              <option value="177.78">9:16 (vertical)</option>
+              <option value="62.5">16:10</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn" id="generate">Generate embed</button>
+          <button class="btn ghost" id="copy">Copy code</button>
+        </div>
+
+        <label for="code">Embed HTML</label>
+        <textarea id="code" spellcheck="false" readonly></textarea>
+        <p class="hint">Tip: In Blogger, switch to <em>HTML view</em> and paste this code where you want the video. It will auto‑center.</p>
+      </div>
+
+      <div class="card">
+        <label>Live Preview</label>
+        <div id="preview" class="preview">
+          <span class="hint">Your embed will appear here</span>
+        </div>
+        <div class="footer">
+          <strong>Douyin note:</strong> The China‑mainland Douyin (<code class="inline">douyin.com</code>) frequently refuses outside embeds. If needed, link to the video with a centered preview instead. This tool will create that fallback automatically.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const platformEl = el('platform');
+    const urlEl = el('url');
+    const widthEl = el('width');
+    const ratioEl = el('ratio');
+    const codeEl = el('code');
+    const preview = el('preview');
+
+    function sanitize(s){ return String(s || '').trim(); }
+
+    function ytId(u){
+      try{
+        const url = new URL(u);
+        if(url.hostname.includes('youtu.be')) return url.pathname.slice(1);
+        if(url.searchParams.get('v')) return url.searchParams.get('v');
+        const m = url.pathname.match(/\/embed\/([\w-]{11})|\/shorts\/([\w-]{11})/);
+        if(m) return m[1] || m[2];
+      }catch(e){}
+      return '';
+    }
+
+    function tiktokEmbedHTML(u, maxW, pad){
+      // TikTok official embed (requires their JS)
+      const escaped = u.replace(/"/g,'&quot;');
+      return `\n<div style="max-width:${maxW}px;margin:1rem auto;">\n  <blockquote class="tiktok-embed" cite="${escaped}" data-video-id="" style="margin:0 auto;" >\n    <section>\n      <a href="${escaped}">View on TikTok</a>\n    </section>\n  </blockquote>\n  <script async src="https://www.tiktok.com/embed.js"></script>\n</div>`;
+    }
+
+    function youtubeEmbedHTML(id, maxW, pad){
+      return `\n<div style="max-width:${maxW}px;margin:1rem auto;">\n  <div style="position:relative;width:100%;">\n    <div style="padding-top:${pad}%;"></div>\n    <iframe src="https://www.youtube.com/embed/${id}" title="YouTube video" loading="lazy" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>\n  </div>\n</div>`;
+    }
+
+    function genericIframeHTML(u, maxW, pad){
+      const escaped = u.replace(/"/g,'&quot;');
+      return `\n<div style="max-width:${maxW}px;margin:1rem auto;">\n  <div style="position:relative;width:100%;">\n    <div style="padding-top:${pad}%;"></div>\n    <iframe src="${escaped}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;border:0;" referrerpolicy="strict-origin-when-cross-origin"></iframe>\n  </div>\n</div>`;
+    }
+
+    function douyinFallbackHTML(u, maxW){
+      const escaped = u.replace(/"/g,'&quot;');
+      return `\n<div style="max-width:${maxW}px;margin:1rem auto;text-align:center;">\n  <a href="${escaped}" target="_blank" rel="noopener">🎥 Open video on Douyin</a>\n</div>`;
+    }
+
+    function build(){
+      const plat = platformEl.value;
+      const rawUrl = sanitize(urlEl.value);
+      const maxW = Math.max(280, parseInt(widthEl.value || 720, 10));
+      const pad = parseFloat(ratioEl.value || '56.25');
+      let html = '';
+
+      if(!rawUrl){ codeEl.value = ''; preview.innerHTML = '<span class="hint">Enter a URL first</span>'; return; }
+
+      if(plat === 'youtube'){
+        const id = ytId(rawUrl);
+        if(!id){ codeEl.value = ''; preview.innerHTML = '<span class="hint">Could not parse YouTube URL</span>'; return; }
+        html = youtubeEmbedHTML(id, maxW, pad);
+        preview.innerHTML = `<div class="ratio" style="max-width:${maxW}px;margin:auto"><div class="fill"></div><iframe src="https://www.youtube.com/embed/${id}" allowfullscreen loading="lazy" style="border:0"></iframe></div>`;
+      }
+      else if(plat === 'tiktok'){
+        html = tiktokEmbedHTML(rawUrl, maxW, pad);
+        preview.innerHTML = `<div style="max-width:${maxW}px;margin:auto"><blockquote class="tiktok-embed" cite="${rawUrl}"><section><a href="${rawUrl}">View on TikTok</a></section></blockquote><script async src="https://www.tiktok.com/embed.js"></script></div>`;
+        // Load script to render preview
+        const s = document.createElement('script'); s.src = 'https://www.tiktok.com/embed.js'; s.async = true; document.body.appendChild(s);
+      }
+      else if(plat === 'generic'){
+        const isDouyin = /(^|\.)douyin\.com/i.test(rawUrl);
+        html = isDouyin ? douyinFallbackHTML(rawUrl, maxW) : genericIframeHTML(rawUrl, maxW, pad);
+        preview.innerHTML = isDouyin
+          ? `<div style="max-width:${maxW}px;margin:auto;text-align:center"><a href="${rawUrl}" target="_blank" rel="noopener">🎥 Open video on Douyin</a></div>`
+          : `<div class="ratio" style="max-width:${maxW}px;margin:auto"><div class="fill"></div><iframe src="${rawUrl}" loading="lazy" style="border:0"></iframe></div>`;
+      }
+
+      codeEl.value = html.trim();
+    }
+
+    document.getElementById('generate').addEventListener('click', build);
+
+    document.getElementById('copy').addEventListener('click', async () => {
+      if(!codeEl.value) return;
+      try { await navigator.clipboard.writeText(codeEl.value); 
+        const btn = document.getElementById('copy');
+        const old = btn.textContent; btn.textContent = 'Copied!';
+        setTimeout(()=>btn.textContent = old, 1200);
+      } catch(e) { alert('Copy failed. Select the text and copy manually.'); }
+    });
+  </script>
+</body>
+</html>
